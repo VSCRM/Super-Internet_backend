@@ -31,3 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local Secrets & Environment Configs ###
+.env
+JWT.env
+*.env

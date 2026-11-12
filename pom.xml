@@ -119,6 +119,13 @@
             <version>3.0.0</version>
         </dependency>
 
+        <!-- DotEnv -->
+        <dependency>
+            <groupId>io.github.cdimascio</groupId>
+            <artifactId>dotenv-java</artifactId>
+            <version>3.2.0</version>
+        </dependency>
+
         <!-- Dev / runtime -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
