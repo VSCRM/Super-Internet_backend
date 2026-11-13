@@ -3,9 +3,13 @@ package net.superinternet.backend.web;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import net.superinternet.backend.dto.AuthResponse;
+import net.superinternet.backend.dto.LoginRequest;
 import net.superinternet.backend.dto.RegisterRequest;
+import net.superinternet.backend.dto.UserResponse;
 import net.superinternet.backend.service.AuthService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.web.bind.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,5 +22,15 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
+    }
+
+    @GetMapping("/me")
+    public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
+        return authService.currentUser(Long.valueOf(jwt.getSubject()));
     }
 }
