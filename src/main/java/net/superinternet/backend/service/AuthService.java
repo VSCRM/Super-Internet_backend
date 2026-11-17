@@ -34,26 +34,35 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        User user = createUser(request, Role.CLIENT);
+        log.info("Registered new client id={}", user.getId());
+        return tokenFor(user);
+    }
+
+    @Transactional
+    public UserResponse createStaff(RegisterRequest request) {
+        User user = createUser(request, Role.SUPPORT);
+        log.info("Created support account id={}", user.getId());
+        return UserResponse.from(user);
+    }
+
+    private User createUser(RegisterRequest request, Role role) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
-        if (users.existsByEmailIgnoreCase(email)) {
+        if (users.existsByEmailIgnoreCase(email))
             throw new DuplicateEmailException();
-        }
 
         User user = new User();
         user.setEmail(email);
         user.setPhone(request.phone());
         user.setFio(request.fio());
-        user.setRole(Role.CLIENT);
+        user.setRole(role);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         try {
-            users.saveAndFlush(user);
+            return users.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
             throw new DuplicateEmailException();
         }
-
-        log.info("Registered new client id={}", user.getId());
-        return tokenFor(user);
     }
 
     AuthResponse tokenFor(User user) {

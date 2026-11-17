@@ -1,0 +1,29 @@
+package net.superinternet.backend.web;
+
+import lombok.RequiredArgsConstructor;
+import net.superinternet.backend.dto.UserResponse;
+import net.superinternet.backend.entity.Role;
+import net.superinternet.backend.service.UserService;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/users")
+@RequiredArgsConstructor
+public class UserController {
+    private final UserService userService;
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
+    public List<UserResponse> list(@RequestParam(required = false) Role role) {
+        return userService.list(role);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
+    public UserResponse get(@PathVariable Long id) {
+        return userService.get(id);
+    }
+}
