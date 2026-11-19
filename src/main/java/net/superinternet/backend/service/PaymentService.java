@@ -1,0 +1,66 @@
+package net.superinternet.backend.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
+import net.superinternet.backend.dto.BalanceResponse;
+import net.superinternet.backend.dto.PaymentResponse;
+import net.superinternet.backend.dto.TopUpRequest;
+import net.superinternet.backend.entity.Payment;
+import net.superinternet.backend.entity.User;
+import net.superinternet.backend.error.UserNotFoundException;
+import net.superinternet.backend.repository.PaymentRepository;
+import net.superinternet.backend.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.List;
+
+@Log4j2
+@Service
+@RequiredArgsConstructor
+public class PaymentService {
+    private final PaymentRepository payments;
+    private final UserRepository users;
+    private final PaymentGateway gateway;
+
+    @Transactional
+    public PaymentResponse topUp(Long userId, TopUpRequest request) {
+        // Row lock: two parallel top-ups of one client are applied one after another, none is lost
+        User user = users.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
+        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
+
+        // The gateway is called first: if it declines, nothing below has changed yet
+        GatewayReceipt receipt = gateway.charge(userId, amount);
+        BigDecimal newBalance = user.getBalance().add(amount);
+        user.setBalance(newBalance);
+        user.setLastPaymentDate(Instant.now());
+        if (request.recurring() != null)
+            user.setRecurring(request.recurring());
+
+        Payment payment = new Payment();
+        payment.setUser(user);
+        payment.setAmount(amount);
+        payment.setBalanceAfter(newBalance);
+        payment.setGateway(receipt.gateway());
+        payment.setTransactionId(receipt.transactionId());
+        payments.save(payment);
+
+        log.info("Payment {} of {} UAH credited to user id={}", receipt.transactionId(), amount, userId);
+        return PaymentResponse.from(payment);
+    }
+
+    @Transactional(readOnly = true)
+    public BalanceResponse balance(Long userId) {
+        return users.findById(userId).map(BalanceResponse::from).orElseThrow(UserNotFoundException::new);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentResponse> history(Long userId) {
+        if (!users.existsById(userId))
+            throw new UserNotFoundException();
+        return payments.findAllByUserIdOrderByCreatedAtDesc(userId).stream().map(PaymentResponse::from).toList();
+    }
+}
