@@ -2,6 +2,7 @@ package net.superinternet.backend.web;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import net.superinternet.backend.dto.ConversationResponse;
 import net.superinternet.backend.dto.MessageResponse;
 import net.superinternet.backend.dto.SendMessageRequest;
 import net.superinternet.backend.service.ChatService;
@@ -44,5 +45,11 @@ public class ChatController {
     @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
     public List<MessageResponse> thread(@PathVariable Long clientId) {
         return chatService.readAsStaff(clientId);
+    }
+
+    @GetMapping("/conversations")
+    @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
+    public List<ConversationResponse> conversations() {
+        return chatService.conversations();
     }
 }

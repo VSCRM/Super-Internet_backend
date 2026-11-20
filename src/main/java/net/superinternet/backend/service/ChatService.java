@@ -2,6 +2,7 @@ package net.superinternet.backend.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import net.superinternet.backend.dto.ConversationResponse;
 import net.superinternet.backend.dto.MessageResponse;
 import net.superinternet.backend.dto.SendMessageRequest;
 import net.superinternet.backend.entity.ChatMessage;
@@ -57,6 +58,11 @@ public class ChatService {
     private List<MessageResponse> thread(Long clientId, SenderRole incoming) {
         messages.markRead(clientId, incoming);
         return messages.findByClientIdOrderBySentAtAsc(clientId).stream().map(MessageResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConversationResponse> conversations() {
+        return messages.findConversations();
     }
 
     private MessageResponse save(User client, SenderRole role, User sender, String body) {
