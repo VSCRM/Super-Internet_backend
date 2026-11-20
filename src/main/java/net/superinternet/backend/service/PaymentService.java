@@ -25,6 +25,7 @@ public class PaymentService {
     private final PaymentRepository payments;
     private final UserRepository users;
     private final PaymentGateway gateway;
+    private final ContractBiller biller;
 
     @Transactional
     public PaymentResponse topUp(Long userId, TopUpRequest request) {
@@ -49,6 +50,8 @@ public class PaymentService {
         payments.save(payment);
 
         log.info("Payment {} of {} UAH credited to user id={}", receipt.transactionId(), amount, userId);
+        // If the contract is in debt and the new balance covers the tariff, it is charged and reactivated now
+        biller.settleDept(userId);
         return PaymentResponse.from(payment);
     }
 
