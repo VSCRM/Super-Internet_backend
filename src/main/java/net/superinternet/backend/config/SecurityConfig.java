@@ -40,7 +40,7 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     SecurityFilterChain apiChain(HttpSecurity http, ApiSecurityHandlers handlers) throws Exception {
-        http.csrf(csrf -> csrf.disable()).cors(Customizer.withDefaults()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)).authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll().requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll().requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll().anyRequest().authenticated()).exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers)).oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())).authenticationEntryPoint(handlers).accessDeniedHandler(handlers));
+        http.csrf(csrf -> csrf.disable()).cors(Customizer.withDefaults()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)).authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll().requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/password-recovery/**").permitAll().requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll().anyRequest().authenticated()).exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers)).oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())).authenticationEntryPoint(handlers).accessDeniedHandler(handlers));
         return http.build();
     }
 

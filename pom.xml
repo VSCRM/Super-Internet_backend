@@ -126,6 +126,18 @@
             <version>3.2.0</version>
         </dependency>
 
+        <!-- Email / Notifications -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- Dev / runtime -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
