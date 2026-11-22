@@ -63,7 +63,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler({ContractAlreadyExistsException.class, InvalidContractStateException.class})
+    @ExceptionHandler({ContractAlreadyExistsException.class, InvalidContractStateException.class,
+            EquipmentNotAssignedException.class})
     ProblemDetail handleContractConflict(RuntimeException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Conflict");

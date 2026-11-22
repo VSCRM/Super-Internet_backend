@@ -1,6 +1,8 @@
 package net.superinternet.backend.web;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import net.superinternet.backend.dto.EquipmentStatusRequest;
 import net.superinternet.backend.dto.UserResponse;
 import net.superinternet.backend.entity.Role;
 import net.superinternet.backend.service.UserService;
@@ -25,5 +27,12 @@ public class UserController {
     @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
     public UserResponse get(@PathVariable Long id) {
         return userService.get(id);
+    }
+
+    @PatchMapping("/{id}/equipment-status")
+    @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
+    public UserResponse updateEquipmentStatus(@PathVariable Long id,
+                                              @Valid @RequestBody EquipmentStatusRequest request) {
+        return userService.updateEquipmentStatus(id, request.equipmentStatus());
     }
 }
