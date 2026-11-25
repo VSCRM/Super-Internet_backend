@@ -47,6 +47,13 @@ public class ChatController {
         return chatService.readAsStaff(clientId);
     }
 
+    @DeleteMapping("/clients/{clientId}/messages")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
+    public void close(@PathVariable Long clientId) {
+        chatService.close(clientId);
+    }
+
     @GetMapping("/conversations")
     @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
     public List<ConversationResponse> conversations() {

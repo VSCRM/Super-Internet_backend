@@ -34,7 +34,7 @@ public class ChatService {
     public MessageResponse sendAsStaff(Long staffId, Long clientId, SendMessageRequest request) {
         // Row lock: parallel replies to one client do not lose unread counter increments
         User client =
-                users.findByIdForUpdate(clientId).filter(u -> u.getRole() == Role.CLIENT).orElseThrow(UserNotFoundException::new);
+                users.findByIdForUpdate(clientId).filter(u -> u.getRole()==Role.CLIENT).orElseThrow(UserNotFoundException::new);
         client.setUnreadMessages(client.getUnreadMessages() + 1);
         return save(client, SenderRole.SUPPORT, users.getReferenceById(staffId), request.body());
     }
@@ -48,7 +48,7 @@ public class ChatService {
 
     @Transactional
     public List<MessageResponse> readAsStaff(Long clientId) {
-        users.findById(clientId).filter(u -> u.getRole() == Role.CLIENT).orElseThrow(UserNotFoundException::new);
+        users.findById(clientId).filter(u -> u.getRole()==Role.CLIENT).orElseThrow(UserNotFoundException::new);
         return thread(clientId, SenderRole.CLIENT);
     }
 
@@ -58,6 +58,19 @@ public class ChatService {
     private List<MessageResponse> thread(Long clientId, SenderRole incoming) {
         messages.markRead(clientId, incoming);
         return messages.findByClientIdOrderBySentAtAsc(clientId).stream().map(MessageResponse::from).toList();
+    }
+
+    // Closing a ticket deletes the client's whole thread and resets the unread counter, so the conversation
+    // disappears from the staff list. The client can start a new thread by writing again
+    @Transactional
+    public void close(Long clientId) {
+        // Row lock: a parallel staff reply cannot raise the counter after it was reset
+        User client = users.findByIdForUpdate(clientId).filter(u -> u.getRole()==Role.CLIENT).orElseThrow(UserNotFoundException::new);
+        client.setUnreadMessages(0);
+
+        // Flushes the counter first, then clears the persistence context: no managed entity may be touched after this
+        int removed = messages.deleteThread(clientId);
+        log.info("Ticket of client id={} closed, {} messages deleted", clientId, removed);
     }
 
     @Transactional(readOnly = true)

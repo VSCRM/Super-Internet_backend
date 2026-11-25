@@ -22,6 +22,11 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
             """)
     int markRead(@Param("clientId") Long clientId, @Param("role") SenderRole role);
 
+    // Deletes the whole thread of one client. Flushes pending changes first, then clears the persistence context
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from ChatMessage m where m.client.id = :clientId")
+    int deleteThread(@Param("clientId") Long clientId);
+
     // Latest message per client (highest id = newest, no timestamp ties), newest conversation first
     @Query("""
             select new net.superinternet.backend.dto.ConversationResponse(
