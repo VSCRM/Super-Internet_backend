@@ -38,6 +38,12 @@ public class ContractService {
         if (contracts.existsByUserId(userId))
             throw new ContractAlreadyExistsException();
 
+        // A Google account starts without a name and phone: take them from the first contract
+        if (user.getFio() == null)
+            user.setFio(request.fio());
+        if (user.getPhone() == null)
+            user.setPhone(request.phone());
+
         Contract contract = new Contract();
         contract.setUser(user);
         contract.setFio(request.fio());
@@ -66,7 +72,7 @@ public class ContractService {
 
     @Transactional(readOnly = true)
     public List<ContractResponse> list(ContractStatus status) {
-        List<Contract> found = status==null ? contracts.findAllByOrderByCreatedAtDesc():
+        List<Contract> found = status == null ? contracts.findAllByOrderByCreatedAtDesc():
                 contracts.findAllByStatusOrderByCreatedAtDesc(status);
         return found.stream().map(ContractResponse::from).toList();
     }
@@ -74,7 +80,7 @@ public class ContractService {
     @Transactional
     public ContractResponse approve(UUID id) {
         Contract contract = contracts.findById(id).orElseThrow(ContractNotFoundException::new);
-        if (contract.getStatus()!=ContractStatus.PENDING)
+        if (contract.getStatus() != ContractStatus.PENDING)
             throw new InvalidContractStateException();
 
         contract.setStatus(ContractStatus.ACTIVE);
