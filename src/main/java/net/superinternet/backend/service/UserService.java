@@ -8,6 +8,7 @@ import net.superinternet.backend.entity.EquipmentStatus;
 import net.superinternet.backend.entity.Role;
 import net.superinternet.backend.entity.User;
 import net.superinternet.backend.error.EquipmentNotAssignedException;
+import net.superinternet.backend.error.ProtectedAccountException;
 import net.superinternet.backend.error.UserNotFoundException;
 import net.superinternet.backend.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -50,5 +51,18 @@ public class UserService {
         user.setPhone(request.phone());
         log.info("Profile of user id={} updated", id);
         return UserResponse.from(user);
+    }
+
+    // Contract, chat thread, recovery code and ledger rows go with the user (ON DELETE CASCADE). The chat messages
+    // that a deleted staff member wrote stay in the clients' threads with sender_id = NULL
+    @Transactional
+    public void delete(Long id) {
+        User user = users.findById(id).orElseThrow(UserNotFoundException::new);
+        // Admins are protected: nobody can lock the system out of its last administrator
+        if (user.getRole() == Role.ADMIN)
+            throw new ProtectedAccountException();
+
+        users.delete(user);
+        log.info("Account id={} ({}) deleted", id, user.getRole());
     }
 }

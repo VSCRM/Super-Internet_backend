@@ -7,6 +7,7 @@ import net.superinternet.backend.dto.UpdateProfileRequest;
 import net.superinternet.backend.dto.UserResponse;
 import net.superinternet.backend.entity.Role;
 import net.superinternet.backend.service.UserService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -43,5 +44,19 @@ public class UserController {
     @PreAuthorize("isAuthenticated()")
     public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateProfileRequest request) {
         return userService.updateProfile(Long.valueOf(jwt.getSubject()), request);
+    }
+
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('CLIENT')")
+    public void deleteMe(@AuthenticationPrincipal Jwt jwt) {
+        userService.delete(Long.valueOf(jwt.getSubject()));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    public void delete(@PathVariable Long id) {
+        userService.delete(id);
     }
 }
