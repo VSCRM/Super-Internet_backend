@@ -2,6 +2,7 @@ package net.superinternet.backend.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import net.superinternet.backend.dto.UpdateProfileRequest;
 import net.superinternet.backend.dto.UserResponse;
 import net.superinternet.backend.entity.EquipmentStatus;
 import net.superinternet.backend.entity.Role;
@@ -39,6 +40,15 @@ public class UserService {
 
         user.setEquipmentStatus(status);
         log.info("Equipment of user id={} set to {}", id, status);
+        return UserResponse.from(user);
+    }
+
+    @Transactional
+    public UserResponse updateProfile(Long id, UpdateProfileRequest request) {
+        User user = users.findById(id).orElseThrow(UserNotFoundException::new);
+        user.setFio(request.fio());
+        user.setPhone(request.phone());
+        log.info("Profile of user id={} updated", id);
         return UserResponse.from(user);
     }
 }
