@@ -38,7 +38,7 @@ public class PaymentService {
         BigDecimal newBalance = user.getBalance().add(amount);
         user.setBalance(newBalance);
         user.setLastPaymentDate(Instant.now());
-        if (request.recurring() != null)
+        if (request.recurring()!=null)
             user.setRecurring(request.recurring());
 
         Payment payment = new Payment();
@@ -53,6 +53,17 @@ public class PaymentService {
         // If the contract is in debt and the new balance covers the tariff, it is charged and reactivated now
         biller.settleDept(userId);
         return PaymentResponse.from(payment);
+    }
+
+    // Row lock, like in a top-up: a parallel top-up must not overwrite the flag, and the flag must not overwrite
+    // a fresh balance
+    @Transactional
+    public BalanceResponse setRecurring(Long userId, boolean recurring) {
+        User user = users.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
+        user.setRecurring(recurring);
+
+        log.info("Recurring payment of user id={} set to {}", userId, recurring);
+        return BalanceResponse.from(user);
     }
 
     @Transactional(readOnly = true)
