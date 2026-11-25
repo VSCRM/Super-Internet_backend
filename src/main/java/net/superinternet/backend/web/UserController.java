@@ -3,6 +3,7 @@ package net.superinternet.backend.web;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import net.superinternet.backend.dto.EquipmentStatusRequest;
+import net.superinternet.backend.dto.SetPasswordRequest;
 import net.superinternet.backend.dto.UpdateProfileRequest;
 import net.superinternet.backend.dto.UserResponse;
 import net.superinternet.backend.entity.Role;
@@ -44,6 +45,13 @@ public class UserController {
     @PreAuthorize("isAuthenticated()")
     public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateProfileRequest request) {
         return userService.updateProfile(Long.valueOf(jwt.getSubject()), request);
+    }
+
+    @PutMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("isAuthenticated()")
+    public void setPassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SetPasswordRequest request) {
+        userService.setPassword(Long.valueOf(jwt.getSubject()), request);
     }
 
     @DeleteMapping("/me")

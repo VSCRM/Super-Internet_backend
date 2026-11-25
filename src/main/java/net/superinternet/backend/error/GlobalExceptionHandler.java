@@ -62,12 +62,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Not Found");
         return problem;
     }
-    
+
     @ExceptionHandler({ContractAlreadyExistsException.class, InvalidContractStateException.class,
             EquipmentNotAssignedException.class, ProtectedAccountException.class})
     ProblemDetail handleConflict(RuntimeException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Conflict");
+        return problem;
+    }
+
+    @ExceptionHandler(WrongPasswordException.class)
+    ProblemDetail handleWrongPassword(WrongPasswordException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Wrong password");
         return problem;
     }
 
