@@ -41,4 +41,19 @@ class OpenApiDocsTest {
     void operationsHaveTagsAndSummaries() throws Exception {
         mockMvc.perform(get("/v3/api-docs")).andExpect(jsonPath("$.paths['/api/auth/login'].post.summary").value("Log in and get a JWT")).andExpect(jsonPath("$.paths['/api/auth/login'].post.tags[0]").value("Auth")).andExpect(jsonPath("$.paths['/api/auth/password-recovery/request'].post.tags[0]").value("Password recovery")).andExpect(jsonPath("$.paths['/api/chat/conversations'].get.tags[0]").value("Chat")).andExpect(jsonPath("$.paths['/api/payments'].post.summary").value("Top up the balance"));
     }
+
+    @Test
+    void editAndDeleteOperationsAreDocumentedAndLocked() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/users/me'].patch.summary").value("Edit my name and phone"))
+                .andExpect(jsonPath("$.paths['/api/users/me'].delete.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/users/{id}'].delete.tags[0]").value("Users"))
+                .andExpect(jsonPath("$.paths['/api/contracts/me'].patch.summary").value("Change the address of my contract"))
+                .andExpect(jsonPath("$.paths['/api/contracts/me'].delete.summary").value("Cancel my contract"))
+                .andExpect(jsonPath("$.paths['/api/contracts/{id}'].patch.tags[0]").value("Contracts"))
+                .andExpect(jsonPath("$.paths['/api/payments/recurring'].patch.summary")
+                        .value("Turn the recurring payment on or off"))
+                .andExpect(jsonPath("$.paths['/api/chat/clients/{clientId}/messages'].delete.summary")
+                        .value("Close a ticket (deletes the client's thread)"));
+    }
 }
