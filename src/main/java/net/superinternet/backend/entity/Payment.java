@@ -9,7 +9,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-// Append-only ledger row: a payment is never edited or deleted after it is written
+// Append-only ledger row: a payment is never edited after it is written. It disappears only together
+// with its account (ON DELETE CASCADE, see V8)
 @Entity
 @Table(name = "payments")
 @Getter

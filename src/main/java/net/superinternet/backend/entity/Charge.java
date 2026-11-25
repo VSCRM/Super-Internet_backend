@@ -10,7 +10,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-// Append-only ledger row: one monthly tariff charge of one contract
+// Append-only ledger row: one monthly tariff charge of one contract. It disappears only together with its
+// contract or account (ON DELETE CASCADE, see V8)
 @Entity
 @Table(name = "charges")
 @Getter
