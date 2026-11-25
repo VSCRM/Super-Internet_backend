@@ -24,21 +24,19 @@ public class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
     private final JwtService jwtService;
     private final String frontendUrl;
 
-    public GoogleLoginSuccessHandler(GoogleAccountService accounts, JwtService jwtService, @Value("${app.frontend-url" +
-                                                                                                          "}") String frontendUrl) {
+    public GoogleLoginSuccessHandler(GoogleAccountService accounts, JwtService jwtService,
+                                     @Value("${app.frontend-url}") String frontendUrl) {
         this.accounts = accounts;
         this.jwtService = jwtService;
         this.frontendUrl = frontendUrl.replaceAll("/+$", "");
     }
 
     @Override
-    public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
-                                        Authentication authentication) throws IOException {
+    public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException {
         String target;
         try {
             User user = accounts.findOrCreate((OAuth2User) authentication.getPrincipal());
-            target =
-                    UriComponentsBuilder.fromUriString(frontendUrl).path("/oauth-callback").fragment("token=" + jwtService.issue(user)).build().toUriString();
+            target = UriComponentsBuilder.fromUriString(frontendUrl).path("/oauth-callback").fragment("token=" + jwtService.issue(user)).build().toUriString();
         } catch (RuntimeException e) {
             log.error("Google login failed after authentication", e);
             target = frontendUrl + "/login?error=google";

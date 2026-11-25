@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import net.superinternet.backend.dto.ContractResponse;
 import net.superinternet.backend.dto.CreateContractRequest;
+import net.superinternet.backend.dto.UpdateAddressRequest;
+import net.superinternet.backend.dto.UpdateContractRequest;
 import net.superinternet.backend.entity.ContractStatus;
 import net.superinternet.backend.service.ContractService;
 import org.springframework.http.HttpStatus;
@@ -45,5 +47,25 @@ public class ContractController {
     @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
     public ContractResponse approve(@PathVariable UUID id) {
         return contractService.approve(id);
+    }
+
+    @PatchMapping("/me")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ContractResponse updateOwnAddress(@AuthenticationPrincipal Jwt jwt,
+                                             @Valid @RequestBody UpdateAddressRequest request) {
+        return contractService.updateOwnAddress(Long.valueOf(jwt.getSubject()), request);
+    }
+
+    @DeleteMapping("/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('CLIENT')")
+    public void cancelOwn(@AuthenticationPrincipal Jwt jwt) {
+        contractService.cancelOwn(Long.valueOf(jwt.getSubject()));
+    }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('SUPPORT','ADMIN')")
+    public ContractResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateContractRequest request) {
+        return contractService.update(id, request);
     }
 }

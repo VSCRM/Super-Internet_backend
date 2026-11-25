@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import net.superinternet.backend.dto.ContractResponse;
 import net.superinternet.backend.dto.CreateContractRequest;
+import net.superinternet.backend.dto.UpdateAddressRequest;
+import net.superinternet.backend.dto.UpdateContractRequest;
 import net.superinternet.backend.entity.Contract;
 import net.superinternet.backend.entity.ContractStatus;
 import net.superinternet.backend.entity.EquipmentStatus;
@@ -64,15 +66,15 @@ public class ContractService {
 
     @Transactional(readOnly = true)
     public List<ContractResponse> list(ContractStatus status) {
-        List<Contract> found = status == null ? contracts.findAllByOrderByCreatedAtDesc() :
-                                       contracts.findAllByStatusOrderByCreatedAtDesc(status);
+        List<Contract> found = status==null ? contracts.findAllByOrderByCreatedAtDesc():
+                contracts.findAllByStatusOrderByCreatedAtDesc(status);
         return found.stream().map(ContractResponse::from).toList();
     }
 
     @Transactional
     public ContractResponse approve(UUID id) {
         Contract contract = contracts.findById(id).orElseThrow(ContractNotFoundException::new);
-        if (contract.getStatus() != ContractStatus.PENDING)
+        if (contract.getStatus()!=ContractStatus.PENDING)
             throw new InvalidContractStateException();
 
         contract.setStatus(ContractStatus.ACTIVE);
@@ -82,6 +84,40 @@ public class ContractService {
 
         log.info("Contract {} approved for user id={}", id, user.getId());
         return ContractResponse.from(contract);
+    }
+
+    @Transactional
+    public ContractResponse updateOwnAddress(Long userId, UpdateAddressRequest request) {
+        Contract contract = contracts.findByUserId(userId).orElseThrow(ContractNotFoundException::new);
+        contract.setAddress(request.address().trim());
+
+        log.info("User id={} changed the address of contract {}", userId, contract.getId());
+        return ContractResponse.from(contract);
+    }
+
+    @Transactional
+    public ContractResponse update(UUID id, UpdateContractRequest request) {
+        Contract contract = contracts.findById(id).orElseThrow(ContractNotFoundException::new);
+        contract.setFio(request.fio());
+        contract.setPhone(request.phone());
+        contract.setEmail(request.email().trim().toLowerCase(Locale.ROOT));
+        contract.setAddress(request.address().trim());
+
+        log.info("Contract {} corrected by staff", id);
+        return ContractResponse.from(contract);
+    }
+
+    // The tariff charges of the contract are removed with it (ON DELETE CASCADE). The client is no longer
+    // connected, so the approval and the equipment status are reset: a new contract starts from PENDING again
+    @Transactional
+    public void cancelOwn(Long userId) {
+        Contract contract = contracts.findByUserId(userId).orElseThrow(ContractNotFoundException::new);
+        User user = contract.getUser();
+        user.setConnectionApproved(false);
+        user.setEquipmentStatus(null);
+        contracts.delete(contract);
+
+        log.info("User id={} cancelled contract {}", userId, contract.getId());
     }
 
     private String nextEquipmentId() {
