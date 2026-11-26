@@ -85,6 +85,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(PaymentNotConfiguredException.class)
+    ProblemDetail handlePaymentNotConfigured(PaymentNotConfiguredException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_IMPLEMENTED, ex.getMessage());
+        problem.setTitle("Not Implemented");
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidPaymentCallbackException.class)
+    ProblemDetail handleInvalidPaymentCallback(InvalidPaymentCallbackException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        problem.setTitle("Invalid Callback");
+        return problem;
+    }
+
     @ExceptionHandler(InvalidRecoveryCodeException.class)
     ProblemDetail handleInvalidRecoveryCode(InvalidRecoveryCodeException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());

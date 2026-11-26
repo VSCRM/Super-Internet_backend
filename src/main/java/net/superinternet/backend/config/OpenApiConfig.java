@@ -41,6 +41,8 @@ public class OpenApiConfig {
             entry("DELETE /api/contracts/me", "Cancel my contract"),
             entry("PATCH /api/contracts/{id}", "Correct the contact data of a contract"),
             entry("POST /api/payments", "Top up the balance"),
+            entry("POST /api/payments/privat24/checkout", "Start a Privat24 payment and get its page link"),
+            entry("POST /api/payments/privat24/callback", "Payment confirmation from the bank (signed, no JWT)"),
             entry("PATCH /api/payments/recurring", "Turn the recurring payment on or off"),
             entry("GET /api/payments/balance", "Get my balance"),
             entry("GET /api/payments/me", "Get my payment history"),
@@ -68,7 +70,7 @@ public class OpenApiConfig {
                                                                                                        operation) -> {
             operation.setTags(List.of(tagOf(path)));
             String summary = SUMMARIES.get(method + " " + path);
-            if (summary!=null)
+            if (summary != null)
                 operation.setSummary(summary);
             if (!isPublic(method.name(), path))
                 operation.addSecurityItem(new SecurityRequirement().addList(BEARER));
@@ -77,7 +79,7 @@ public class OpenApiConfig {
 
     // Must mirror the permitAll rules in SecurityConfig: a lock on a public operation would send a stale token to it
     private static boolean isPublic(String method, String path) {
-        return (method.equals("GET") && path.equals("/api/health")) || (method.equals("POST") && (path.equals("/api/auth/register") || path.equals("/api/auth/login") || path.startsWith("/api/auth/password-recovery/")));
+        return (method.equals("GET") && path.equals("/api/health")) || (method.equals("POST") && (path.equals("/api/auth/register") || path.equals("/api/auth/login") || path.equals("/api/payments/privat24/callback") || path.startsWith("/api/auth/password-recovery/")));
     }
 
     private static String tagOf(String path) {

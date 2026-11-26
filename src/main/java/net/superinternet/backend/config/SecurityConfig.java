@@ -30,7 +30,8 @@ public class SecurityConfig {
     // Chain 1: Google OAuth2 handshake only. Needs a short-lived session for "state"/"nonce"
     @Bean
     @Order(1)
-    SecurityFilterChain oauth2Chain(HttpSecurity http, GoogleLoginSuccessHandler successHandler, @Value("${app.frontend-url}") String frontendUrl) throws Exception {
+    SecurityFilterChain oauth2Chain(HttpSecurity http, GoogleLoginSuccessHandler successHandler,
+                                    @Value("${app.frontend-url}") String frontendUrl) throws Exception {
         String failureUrl = frontendUrl.replaceAll("/+$", "") + "/login?error=google";
         http.securityMatcher("/oauth2/**", "/login/oauth2/**").sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)).authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).oauth2Login(oauth -> oauth.successHandler(successHandler).failureHandler(new SimpleUrlAuthenticationFailureHandler(failureUrl)));
         return http.build();
@@ -40,7 +41,7 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     SecurityFilterChain apiChain(HttpSecurity http, ApiSecurityHandlers handlers) throws Exception {
-        http.csrf(csrf -> csrf.disable()).cors(Customizer.withDefaults()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)).authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll().requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/password-recovery/**").permitAll().requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll().anyRequest().authenticated()).exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers)).oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())).authenticationEntryPoint(handlers).accessDeniedHandler(handlers));
+        http.csrf(csrf -> csrf.disable()).cors(Customizer.withDefaults()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)).authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll().requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/password-recovery/**", "/api/payments/privat24/callback").permitAll().requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll().anyRequest().authenticated()).exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers)).oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())).authenticationEntryPoint(handlers).accessDeniedHandler(handlers));
         return http.build();
     }
 
