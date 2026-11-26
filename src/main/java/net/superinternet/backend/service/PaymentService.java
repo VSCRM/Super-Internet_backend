@@ -35,11 +35,17 @@ public class PaymentService {
 
         // The gateway is called first: if it declines, nothing below has changed yet
         GatewayReceipt receipt = gateway.charge(userId, amount);
+        return PaymentResponse.from(credit(user, amount, receipt, request.recurring()));
+    }
+
+    // The one place where money enters a balance: the Mock top-up and a Privat24 payment confirmed by the bank both
+    // end here. The caller holds the row lock of the user and runs inside a transaction
+    public Payment credit(User user, BigDecimal amount, GatewayReceipt receipt, Boolean recurring) {
         BigDecimal newBalance = user.getBalance().add(amount);
         user.setBalance(newBalance);
         user.setLastPaymentDate(Instant.now());
-        if (request.recurring()!=null)
-            user.setRecurring(request.recurring());
+        if (recurring != null)
+            user.setRecurring(recurring);
 
         Payment payment = new Payment();
         payment.setUser(user);
@@ -49,10 +55,10 @@ public class PaymentService {
         payment.setTransactionId(receipt.transactionId());
         payments.save(payment);
 
-        log.info("Payment {} of {} UAH credited to user id={}", receipt.transactionId(), amount, userId);
+        log.info("Payment {} of {} UAH credited to user id={}", receipt.transactionId(), amount, user.getId());
         // If the contract is in debt and the new balance covers the tariff, it is charged and reactivated now
-        biller.settleDept(userId);
-        return PaymentResponse.from(payment);
+        biller.settleDept(user.getId());
+        return payment;
     }
 
     // Row lock, like in a top-up: a parallel top-up must not overwrite the flag, and the flag must not overwrite
