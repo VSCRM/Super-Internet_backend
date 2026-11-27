@@ -59,7 +59,7 @@ public class Privat24Service {
         this.privateKey = privateKey.trim();
         this.callbackUrl = callbackUrl.trim();
         this.sandbox = sandbox;
-        this.resultUrl = frontendUrl.replaceAll("/+$", "");
+        this.resultUrl = frontendUrl.replaceAll("/+$", "") + "/account?payment=return";
     }
 
     @Transactional
