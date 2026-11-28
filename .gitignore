@@ -36,3 +36,6 @@ build/
 .env
 JWT.env
 *.env
+
+### Release-assets ###
+release-assets/

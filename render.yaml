@@ -40,9 +40,20 @@ services:
         value: "250"
       - key: BILLING_PRICE_INTERNET_TV
         value: "350"
-      # Mail: false only logs the recovery code. For real letters set true and fill the SMTP values
+      # Mail: false only logs the recovery code. For real letters set true (and MAIL_PROVIDER=emailjs on Render free)
       - key: MAIL_ENABLED
         value: "false"
+      # Render free blocks SMTP: for real letters use MAIL_PROVIDER=emailjs + EMAILJS_* keys (HTTPS API)
+      - key: MAIL_PROVIDER
+        value: smtp
+      - key: EMAILJS_SERVICE_ID
+        sync: false
+      - key: EMAILJS_TEMPLATE_ID
+        sync: false
+      - key: EMAILJS_PUBLIC_KEY
+        sync: false
+      - key: EMAILJS_PRIVATE_KEY
+        sync: false
       - key: MAIL_FROM
         value: no-reply@super-internet.local
       - key: MAIL_HOST

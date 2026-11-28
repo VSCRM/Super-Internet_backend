@@ -16,6 +16,7 @@ RUN ./mvnw -B -q -Dmaven.test.skip=true package
 
 # ---- Stage 2: run the jar (JRE only, no root) ----
 FROM eclipse-temurin:25-jre
+LABEL org.opencontainers.image.source="https://github.com/VSCRM/Super-Internet_backend"
 WORKDIR /app
 
 RUN useradd --system --uid 10001 appuser

@@ -8,7 +8,7 @@
   <img alt="JWT" src="https://img.shields.io/badge/JWT-HS256-000000?logo=jsonwebtokens&logoColor=white" />
   <img alt="OpenAPI" src="https://img.shields.io/badge/API%20docs-OpenAPI%203.0-85EA2D?logo=swagger&logoColor=black" />
   <img alt="Docker" src="https://img.shields.io/badge/Docker-Compose%20%2B%20image-2496ED?logo=docker&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/tests-183%20%28JUnit%20%2B%20Testcontainers%29-25A162?logo=junit5&logoColor=white" />
+  <img alt="Tests" src="https://img.shields.io/badge/tests-186%20%28JUnit%20%2B%20Testcontainers%29-25A162?logo=junit5&logoColor=white" />
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" /></a>
 </p>
 
@@ -29,11 +29,6 @@ React app that consumes this API (see [Frontend Integration](#frontend-integrati
 **📘 Swagger UI (once the app is running):**
 [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html) · raw spec:
 [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs)
-
-**📘 Frontend contract draft:**
-[public/api/openapi.yaml](https://github.com/VSCRM/Super-Internet/blob/main/public/api/openapi.yaml) — where
-development started. It is outdated (it describes a cookie session); the actual API of this backend is described below
-and in Swagger UI.
 
 ---
 
@@ -58,7 +53,6 @@ and in Swagger UI.
     - [Testing](#testing)
     - [API Documentation](#api-documentation)
     - [Deployment](#deployment)
-    - [Frontend Integration](#frontend-integration)
     - [Project Structure](#project-structure)
     - [Security](#security)
     - [Known Limitations](#known-limitations)
@@ -102,9 +96,10 @@ and in Swagger UI.
 - Real payments are credited only after the bank confirms them on a signed server-to-server callback; a repeated
   callback changes nothing
 - Every error is returned as `application/problem+json` (RFC 9457), with `fieldErrors` for validation errors
-- An HTML email with the recovery code plus a plain-text copy for mail clients without HTML
+- The recovery email is sent in the background (`@Async`) over SMTP or, where SMTP ports are blocked (Render free), over
+  the EmailJS HTTPS API; an unreachable mail server never blocks a request
 - Swagger UI with an Authorize button
-- A ready Docker image and a Render Blueprint for deployment
+- A ready Docker image (pushed to GitHub Container Registry by `push-image.sh`) and a Render Blueprint for deployment
 
 ## Tech Stack
 
@@ -165,7 +160,8 @@ HTTP → web (controllers) → service (business logic) → repository (JPA) →
 ### Design Patterns
 
 - **Strategy** — `PaymentGateway` (`MockPaymentGateway` for the instant top-up) and `PasswordResetMailer`
-  (`SmtpPasswordResetMailer` / `LoggingPasswordResetMailer`, chosen by `MAIL_ENABLED`).
+  (`SmtpPasswordResetMailer` / `EmailJsPasswordResetMailer` / `LoggingPasswordResetMailer`, chosen by `MAIL_ENABLED` and
+  `MAIL_PROVIDER`).
 - **Two-step payment with an order** — a real payment starts as a `payment_orders` row (`PENDING`) and becomes `PAID`
   only on the bank's callback. Both the mock top-up and the confirmed bank payment end in the same
   `PaymentService.credit(...)`, so there is exactly one place where money enters a balance.
@@ -365,26 +361,29 @@ All values come from `.env` and `JWT.env`. A real environment variable always wi
 default values**: if one is missing the application refuses to start and names the missing key. The exceptions are
 `PORT` and the `LIQPAY_*` keys, which are optional.
 
-| Variable                                               | Purpose                                                                                    | Example                                                  |
-|--------------------------------------------------------|--------------------------------------------------------------------------------------------|----------------------------------------------------------|
-| `JWT_SECRET` (in `JWT.env`)                            | Secret that signs the tokens                                                               | `openssl rand -hex 32`                                   |
-| `FRONTEND_URL`                                         | Frontend address (**with its base path**): the Google sign-in and the bank return there    | `http://localhost:5173/Super-Internet`                   |
-| `CORS_ALLOWED_ORIGINS`                                 | Allowed frontend origins (scheme + host + port only), comma-separated                      | `http://localhost:5173`                                  |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`             | OAuth client from Google Cloud Console                                                     | —                                                        |
-| `BOOTSTRAP_ADMIN_EMAIL`                                | Email of the first admin                                                                   | `admin@gmail.com`                                        |
-| `BOOTSTRAP_ADMIN_PASSWORD`                             | Password of the first admin (at least 10 characters)                                       | —                                                        |
-| `BILLING_PRICE_INTERNET`                               | Monthly price of the "Internet" tariff in UAH, greater than 0                              | `250.00`                                                 |
-| `BILLING_PRICE_INTERNET_TV`                            | Monthly price of the "Internet + TV" tariff in UAH, greater than 0                         | `350.00`                                                 |
-| `MAIL_ENABLED`                                         | `true` sends real emails, `false` only writes the code to the log                          | `true`                                                   |
-| `MAIL_FROM`                                            | Sender address                                                                             | `you@gmail.com`                                          |
-| `MAIL_HOST`, `MAIL_PORT`                               | SMTP server                                                                                | `smtp.gmail.com`, `587`                                  |
-| `MAIL_USERNAME`, `MAIL_PASSWORD`                       | SMTP login and password (an App Password for Gmail)                                        | —                                                        |
-| `MAIL_SMTP_AUTH`, `MAIL_STARTTLS`                      | `true` or `false`                                                                          | `true`                                                   |
-| `SWAGGER_ENABLED`                                      | `true`/`false`: Swagger UI and `/v3/api-docs`. Use `false` on a server                     | `true`                                                   |
-| `PORT` *(optional)*                                    | HTTP port; hosting platforms set it themselves, default `8080`                             | `8080`                                                   |
-| `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` *(optional)* | LiqPay keys. Empty = real payments are off (`501`)                                         | —                                                        |
-| `LIQPAY_SANDBOX` *(optional)*                          | `true` = test payments with no real money (default). `false` only with production keys     | `true`                                                   |
-| `LIQPAY_CALLBACK_URL` *(optional)*                     | Public **https** address of `POST /api/payments/privat24/callback`; the bank must reach it | `https://api.example.com/api/payments/privat24/callback` |
+| Variable                                               | Purpose                                                                                                 | Example                                                  |
+|--------------------------------------------------------|---------------------------------------------------------------------------------------------------------|----------------------------------------------------------|
+| `JWT_SECRET` (in `JWT.env`)                            | Secret that signs the tokens                                                                            | `openssl rand -hex 32`                                   |
+| `FRONTEND_URL`                                         | Frontend address (**with its base path**): the Google sign-in and the bank return there                 | `http://localhost:5173/Super-Internet`                   |
+| `CORS_ALLOWED_ORIGINS`                                 | Allowed frontend origins (scheme + host + port only), comma-separated                                   | `http://localhost:5173`                                  |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`             | OAuth client from Google Cloud Console                                                                  | —                                                        |
+| `BOOTSTRAP_ADMIN_EMAIL`                                | Email of the first admin                                                                                | `admin@gmail.com`                                        |
+| `BOOTSTRAP_ADMIN_PASSWORD`                             | Password of the first admin (at least 10 characters)                                                    | —                                                        |
+| `BILLING_PRICE_INTERNET`                               | Monthly price of the "Internet" tariff in UAH, greater than 0                                           | `250.00`                                                 |
+| `BILLING_PRICE_INTERNET_TV`                            | Monthly price of the "Internet + TV" tariff in UAH, greater than 0                                      | `350.00`                                                 |
+| `MAIL_ENABLED`                                         | `true` sends real emails, `false` only writes the code to the log (default `false`)                     | `true`                                                   |
+| `MAIL_PROVIDER`                                        | `smtp` (default) or `emailjs`: email over HTTPS, needed where SMTP ports are blocked (Render free)      | `emailjs`                                                |
+| `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`            | EmailJS service and template (only for `MAIL_PROVIDER=emailjs`)                                         | `service_xxxxxxx`, `template_xxxxxxx`                    |
+| `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY`            | EmailJS keys, Account → General (only for `MAIL_PROVIDER=emailjs`); the private key stays on the server | —                                                        |
+| `MAIL_FROM`                                            | Sender address (SMTP only; with EmailJS the sender is set in the EmailJS service)                       | `you@gmail.com`                                          |
+| `MAIL_HOST`, `MAIL_PORT`                               | SMTP server (only for `MAIL_PROVIDER=smtp`; every `MAIL_*` variable has a default)                      | `smtp.gmail.com`, `587`                                  |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`                       | SMTP login and password (an App Password for Gmail)                                                     | —                                                        |
+| `MAIL_SMTP_AUTH`, `MAIL_STARTTLS`                      | `true` or `false`                                                                                       | `true`                                                   |
+| `SWAGGER_ENABLED`                                      | `true`/`false`: Swagger UI and `/v3/api-docs`. Use `false` on a server                                  | `true`                                                   |
+| `PORT` *(optional)*                                    | HTTP port; hosting platforms set it themselves, default `8080`                                          | `8080`                                                   |
+| `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY` *(optional)* | LiqPay keys. Empty = real payments are off (`501`)                                                      | —                                                        |
+| `LIQPAY_SANDBOX` *(optional)*                          | `true` = test payments with no real money (default). `false` only with production keys                  | `true`                                                   |
+| `LIQPAY_CALLBACK_URL` *(optional)*                     | Public **https** address of `POST /api/payments/privat24/callback`; the bank must reach it              | `https://api.example.com/api/payments/privat24/callback` |
 
 Only on a server (see [Deployment](#deployment)): `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
 `SPRING_DATASOURCE_PASSWORD` (the database instead of `compose.yaml`), `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE`,
@@ -429,17 +428,29 @@ BILLING_PRICE_INTERNET_TV=350.00
 # =====================================================================
 # MAIL (password recovery emails)
 # MAIL_ENABLED=false: nothing is sent, the code is written to the log
-# MAIL_ENABLED=true: real emails through the SMTP server below
-# Gmail: use an App Password, not the account password
+# MAIL_ENABLED=true: real emails, MAIL_PROVIDER chooses how they are delivered:
+#   emailjs = EmailJS HTTPS API (works on Render free, where SMTP ports are blocked)
+#   smtp    = SMTP server (MAIL_HOST, MAIL_PORT, ... below; works locally)
 # =====================================================================
 MAIL_ENABLED=true
-MAIL_FROM=your_account@gmail.com
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USERNAME=your_account@gmail.com
-MAIL_PASSWORD=
-MAIL_SMTP_AUTH=true
-MAIL_STARTTLS=true
+MAIL_PROVIDER=emailjs
+
+# EmailJS (MAIL_PROVIDER=emailjs). The sender is set in the EmailJS service, MAIL_FROM is not used.
+# The private key is in EmailJS: Account -> General -> API keys. Keep it secret.
+# Account -> Security must allow API calls from non-browser applications.
+EMAILJS_SERVICE_ID=
+EMAILJS_TEMPLATE_ID=
+EMAILJS_PUBLIC_KEY=
+EMAILJS_PRIVATE_KEY=
+
+# SMTP (MAIL_PROVIDER=smtp only). Gmail: use an App Password, not the account password
+# MAIL_FROM=your_account@gmail.com
+# MAIL_HOST=smtp.gmail.com
+# MAIL_PORT=587
+# MAIL_USERNAME=your_account@gmail.com
+# MAIL_PASSWORD=
+# MAIL_SMTP_AUTH=true
+# MAIL_STARTTLS=true
 
 # =====================================================================
 # SWAGGER
@@ -480,8 +491,15 @@ it and send it as a Bearer header (see [Frontend Integration](#frontend-integrat
 
 ## Mail Setup
 
-The recovery email is an HTML email styled like the portal (template `src/main/resources/mail/password-reset.html`) with
-a plain-text copy.
+The recovery email is sent in the background (`@Async`), so a slow or unreachable mail server never holds a request or a
+database connection. `MAIL_PROVIDER` chooses the delivery:
+
+- **`smtp`** (default): `SmtpPasswordResetMailer` sends an HTML email styled like the portal (template
+  `src/main/resources/mail/password-reset.html`) with a plain-text copy. Connect and read timeouts are 10 seconds.
+- **`emailjs`**: `EmailJsPasswordResetMailer` calls the EmailJS REST API over HTTPS (port 443). Use it where SMTP
+  ports are blocked, for example on Render free. The letter is the EmailJS template; it gets `to_email`, `to_name`,
+  `passcode` and `time`. In EmailJS take the Service ID, Template ID, Public Key and Private Key (Account → General) and
+  allow API calls from non-browser applications in Account → Security.
 
 - **Gmail.** Turn on 2-Step Verification in your Google account, create an App Password
   at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and paste it (without spaces) into
@@ -492,7 +510,9 @@ a plain-text copy.
   shows up there.
 - **No mail at all.** `MAIL_ENABLED=false`: the code is written to the application console (development only).
 
-Sending errors go to the log while the `request` response is always `200`, so look for them in the console.
+Sending errors go to the log while the `request` response is always `200`, so look for them in the console
+(`Could not send the recovery email`). With `emailjs` the application refuses to start if any `EMAILJS_*` value is
+missing.
 
 ## Privat24 Payments Setup
 
@@ -560,8 +580,8 @@ see [Environment Variables](#environment-variables)), so create it first: `FRONT
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` must be present. Most integration tests run inside a transaction that is
 rolled back, so the database stays clean.
 
-At the time of writing the suite has **183 `@Test` methods in 33 test classes** (all of them need Docker except the 6 in
-`JwtServiceTest` and `SmtpPasswordResetMailerTest`). Covered areas:
+At the time of writing the suite has **186 `@Test` methods in 34 test classes** (all of them need Docker except the 9 in
+`JwtServiceTest`, `SmtpPasswordResetMailerTest` and `EmailJsPasswordResetMailerTest`). Covered areas:
 
 | Area                        | Tests | What is checked                                                                                                                                                                  |
 |-----------------------------|:-----:|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -572,7 +592,7 @@ At the time of writing the suite has **183 `@Test` methods in 33 test classes** 
 | Privat24 (LiqPay)           |  15   | Signed checkout link, pending order, crediting on callback, idempotent repeats, wrong signature, wrong amount, failed and non-final statuses, sandbox status, `501` without keys |
 | Billing                     |  10   | Charging, idempotency, moving to debt, debt repayment on top-up, tariff prices                                                                                                   |
 | Chat                        |  24   | Thread isolation, the unread counter, the conversation list, closing a ticket, writing again after closing                                                                       |
-| Password recovery and email |  11   | The full flow, single use, lock after 5 attempts, expiry, the cooldown, HTML and text parts of the email                                                                         |
+| Password recovery and email |  14   | The full flow, single use, lock after 5 attempts, expiry, the cooldown, HTML and text parts of the email (SMTP), the EmailJS request and the swallowed provider error            |
 | Equipment                   |   7   | Status transitions, permissions, rejection for clients without a contract                                                                                                        |
 | Account deletion            |   8   | Own deletion with all data, a deleted account's token, admin deletion, protected admins, staff messages kept                                                                     |
 | Repositories                |   5   | Queries and the row lock of `UserRepository`                                                                                                                                     |
@@ -589,8 +609,11 @@ and paste a new one.
 
 ## Deployment
 
-The repository contains a `Dockerfile` and a `render.yaml` (a [Render](https://render.com/) Blueprint) that run the API
-on a free server with a free [Neon](https://neon.com/) PostgreSQL database. The frontend stays on GitHub Pages.
+The repository contains a `Dockerfile`, the `push-image.sh` and `pack-release.sh` scripts and a `render.yaml` (
+a [Render](https://render.com/)
+Blueprint) that run the API on a free server with a free [Neon](https://neon.com/) PostgreSQL database. The frontend
+stays on GitHub Pages. Render can either build the image from this repository (Blueprint) or run the ready image from
+GitHub Container Registry (see below).
 
 **Docker image.** Two stages: the first builds the jar with JDK 25 (dependencies are cached in their own layer, tests
 are skipped because they need Docker), the second runs it on a JRE as a non-root user. The image sets
@@ -606,6 +629,37 @@ docker run -p 8080:8080 --env-file .env --env-file JWT.env \
   super-internet-backend
 ```
 
+**Ready image in GitHub Container Registry.** `push-image.sh` builds the image for `linux/amd64` (what Render runs),
+checks that no `.env` is inside it and pushes it to `ghcr.io/<owner>/super-internet-backend:<version>`; the
+`org.opencontainers.image.source` label in the `Dockerfile` links
+the package to this repository. The image holds
+no secrets: all values come from environment variables when the container starts, so the same image runs locally
+(`docker run --env-file .env ...`) and on Render.
+
+```bash
+export GHCR_TOKEN=<GitHub token with write:packages>   # once per shell
+chmod +x push-image.sh
+./push-image.sh 1.0.1
+```
+
+Make the package public once (GitHub → Packages → the package → Package settings → Change visibility). In Render create
+a **Web Service → Existing Image** with `ghcr.io/<owner>/super-internet-backend:1.0.1` and paste the whole `.env` in
+**Environment → Add from .env**. The variables are stored once and survive every deploy. For a new version push a new
+tag, change the tag in the service settings and press **Manual Deploy** (Render does not watch a registry). A ready
+image
+deploys faster than a build, but a free instance still sleeps after inactivity and starts slowly.
+
+**Archives for a GitHub Release.** `pack-release.sh` builds the files to attach to a release in `release-assets/`: the
+source archive (committed files only, taken from the tag `v<version>` when it exists), the Docker image as a `.tar.gz`
+(for `docker load`) and `SHA256SUMS.txt`. The script also checks that no `.env` is inside the image.
+
+```bash
+chmod +x pack-release.sh
+./pack-release.sh 1.0.0
+# load the image later:
+docker load -i release-assets/super-internet-backend-1.0.0-docker-image.tar.gz
+```
+
 **Render + Neon**
 
 1. In Neon create a project (use the same region as Render, `render.yaml` says Frankfurt) and take the **direct**
@@ -613,11 +667,15 @@ docker run -p 8080:8080 --env-file .env --env-file JWT.env \
 2. In Render choose **New + → Blueprint** and pick this repository. The variables marked `sync: false` in `render.yaml`
    are asked in the dashboard: `SPRING_DATASOURCE_URL` (`jdbc:postgresql://<host>/<database>?sslmode=require`),
    `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-   `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY`,
-   `LIQPAY_CALLBACK_URL`. `JWT_SECRET` is generated by Render.
+   `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`,
+   `EMAILJS_PUBLIC_KEY`,
+   `EMAILJS_PRIVATE_KEY`, `LIQPAY_PUBLIC_KEY`, `LIQPAY_PRIVATE_KEY`, `LIQPAY_CALLBACK_URL`. `JWT_SECRET` is generated by
+   Render.
 3. Already preset in `render.yaml`: `SWAGGER_ENABLED=false`, `CORS_ALLOWED_ORIGINS=https://vscrm.github.io`,
    `FRONTEND_URL=https://vscrm.github.io/Super-Internet`, the tariff prices, `MAIL_ENABLED=false` (the recovery code is
-   only written to the log; set `true` and the SMTP values for real emails), `LIQPAY_SANDBOX=true`, a database pool of
+   only written to the log; for real emails set `true` and, because Render free blocks SMTP, `MAIL_PROVIDER=emailjs`
+   with
+   the `EMAILJS_*` keys), `LIQPAY_SANDBOX=true`, a database pool of
    5 connections and the health check `/api/health`.
 4. After the first deploy, with the address Render gave you (`https://<service>.onrender.com`):
     - add `https://<service>.onrender.com/login/oauth2/code/google` to the **Authorized redirect URIs** of the Google
@@ -627,36 +685,12 @@ docker run -p 8080:8080 --env-file .env --env-file JWT.env \
       `VITE_BACKEND_ORIGIN=https://<service>.onrender.com`: GitHub Pages has no proxy, so the browser calls the API
       directly (that is why CORS lists the Pages origin).
 
-A free Render instance is stopped after a period of inactivity, so the first request afterwards is slow.
-
-## Frontend Integration
-
-The [Super-Internet frontend](https://github.com/VSCRM/Super-Internet) is written for this API. With
-`VITE_BACKEND_MODE=true` it logs in with Bearer tokens, shows the Google button and uses the authentication, user,
-contract, payment (mock top-up, Privat24, recurring flag), chat and password endpoints of the
-[API Endpoints](#api-endpoints) table. With
-`VITE_BACKEND_MODE=false` it runs on its own Mock layer and does not need this backend at all.
-
-Run both locally:
-
-1. Backend as in [Getting Started](#getting-started), with `FRONTEND_URL=http://localhost:5173/Super-Internet`.
-2. Frontend: `cp .env.example .env` (it has `VITE_BACKEND_MODE=true`), `npm ci`, `npm run dev`, then open
-   <http://localhost:5173/Super-Internet/>.
-
-| Area           | How it fits together                                                                                                                                                                                                                                              |
-|----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Dev proxy      | The Vite dev server forwards `/api` to `VITE_BACKEND_ORIGIN` (default `http://localhost:8080`), so no CORS is involved. With the backend stopped the proxy answers `502`, and the frontend says so                                                                |
-| Session        | `{ token, user }` from login/register, kept in `localStorage`, sent as `Authorization: Bearer`; `GET /api/auth/me` restores it; a `401` sends the user back to the login form. There is no logout endpoint, the token is simply forgotten                         |
-| Google sign-in | The button navigates to `<backend>/oauth2/authorization/google`; the backend returns to `FRONTEND_URL/oauth-callback#token=…`, the frontend reads the token from the fragment and removes it from the address bar                                                 |
-| Data shape     | The frontend maps upper-case roles/statuses (`CLIENT`) to its own lower-case ones and joins `/auth/me`, `/contracts/me` and `/chat/messages` (staff: `/users`, `/contracts`, `/chat/conversations`) into one client object. It refreshes the data every 5 seconds |
-| Profile        | `hasPassword` from `/auth/me` decides whether the client sees a "create password" or a "change password" form (`PUT /users/me/password`)                                                                                                                          |
-| Payments       | `VITE_PAYMENT_MODE=mock` calls `POST /api/payments` (instant); `real` calls `POST /api/payments/privat24/checkout` and navigates to `paymentUrl`. It never credits a balance itself                                                                               |
-| Tariff prices  | The API does not return prices, so the frontend keeps `VITE_PRICE_INTERNET` / `VITE_PRICE_INTERNET_TV`. They must equal `BILLING_PRICE_INTERNET` / `BILLING_PRICE_INTERNET_TV` here                                                                               |
-| Chat           | No auto-reply: a support member answers. Opening a thread marks it read on the server                                                                                                                                                                             |
+---
 
 ## Project Structure
 
-The complete file tree without `target/`, `.idea/`, `HELP.md`, `.env` and `JWT.env`, which are either build output or
+The complete file tree without `target/`, `.idea/`, `release-assets/`, `HELP.md`, `.env` and `JWT.env`, which are either
+build output or
 exist only locally and never reach the repository (see `.gitignore`).
 
 ```
@@ -674,7 +708,7 @@ Super-Internet_backend/
 │   │   │   │   ├── JwtProperties.java                    # app.jwt.* (secret, lifetime, issuer)
 │   │   │   │   ├── OpenApiConfig.java                    # Swagger: tags, summaries, Bearer locks
 │   │   │   │   ├── PasswordConfig.java                   # BCrypt
-│   │   │   │   ├── SchedulingConfig.java                 # Enables @Scheduled (billing)
+│   │   │   │   ├── SchedulingConfig.java                 # Enables @Scheduled (billing) and @Async (emails)
 │   │   │   │   └── SecurityConfig.java                   # Two chains: Google OAuth2 and the JSON API; CORS
 │   │   │   ├── dto/
 │   │   │   │   ├── AuthResponse.java
@@ -751,6 +785,7 @@ Super-Internet_backend/
 │   │   │   │   ├── ChatService.java
 │   │   │   │   ├── ContractBiller.java                   # Charges one contract in its own transaction
 │   │   │   │   ├── ContractService.java
+│   │   │   │   ├── EmailJsPasswordResetMailer.java       # Recovery email over the EmailJS HTTPS API
 │   │   │   │   ├── GatewayReceipt.java
 │   │   │   │   ├── GoogleAccountService.java
 │   │   │   │   ├── LoggingPasswordResetMailer.java       # Development mode: the code goes to the log
@@ -760,7 +795,7 @@ Super-Internet_backend/
 │   │   │   │   ├── PaymentGateway.java
 │   │   │   │   ├── PaymentService.java                   # Top-up, credit(), recurring flag, history
 │   │   │   │   ├── Privat24Service.java                  # Real payment: signed checkout link and bank callback
-│   │   │   │   ├── SmtpPasswordResetMailer.java          # HTML email over SMTP
+│   │   │   │   ├── SmtpPasswordResetMailer.java          # HTML email over SMTP (async)
 │   │   │   │   ├── Tariffs.java                          # Tariff prices from .env
 │   │   │   │   └── UserService.java                      # Users, profile, password, deletion
 │   │   │   ├── web/
@@ -804,6 +839,7 @@ Super-Internet_backend/
 │       │   │   ├── GoogleOAuthFlowTest.java
 │       │   │   └── JwtServiceTest.java
 │       │   ├── service/
+│       │   │   ├── EmailJsPasswordResetMailerTest.java
 │       │   │   ├── GoogleAccountServiceTest.java
 │       │   │   └── SmtpPasswordResetMailerTest.java
 │       │   ├── web/
@@ -840,7 +876,9 @@ Super-Internet_backend/
 ├── LICENSE
 ├── mvnw
 ├── mvnw.cmd
+├── pack-release.sh                                       # Packs the source and the Docker image as archives for a GitHub Release
 ├── pom.xml
+├── push-image.sh                                         # Builds the image and pushes it to ghcr.io (see Deployment)
 ├── README.md
 └── render.yaml                                           # Render Blueprint: web service, health check, every environment variable
 ```
@@ -875,7 +913,8 @@ Super-Internet_backend/
   input); there is no refresh token
 - Tariff prices are the same for every client and are set in `.env` (there is no tariff table, and the API does not
   expose them); the full month is charged without proration, and missed months do not accumulate
-- The recovery email is sent inside the request; for production it should move to an asynchronous task
+- The recovery email is sent in a background task without a queue or retries: if the mail provider is down, the code
+  is lost and the user has to request a new one (after the 60-second cooldown)
 - The chat conversation list and the payment histories have no pagination
 - There is no refund, partial payment or payment cancellation flow for Privat24 orders; a `PENDING` order that the bank
   never confirms simply stays `PENDING`
